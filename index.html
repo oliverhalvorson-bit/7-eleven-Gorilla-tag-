@@ -122,7 +122,63 @@
   });
   </script>
 </head>
-<body>
+<body><script>
+AFRAME.registerComponent('arms-look', {
+  init: function () {
+    this.keys = {};
+    window.addEventListener('keydown', e => {
+      this.keys[e.code] = true;
+      if (e.code.startsWith('Arrow')) e.preventDefault();
+    });
+    window.addEventListener('keyup', e => this.keys[e.code] = false);
+
+    const rig = document.getElementById('rig').object3D;
+    const shape = new THREE.CylinderGeometry(0.06, 0.06, 1);
+    const fur = new THREE.MeshStandardMaterial({ color: '#7f4f24' });
+    this.arms = [['left', -1], ['right', 1]].map(([id, side]) => {
+      const mesh = new THREE.Mesh(shape, fur);
+      rig.add(mesh);
+      return { id, side, mesh };
+    });
+  },
+
+  tick: function (time, ms) {
+    const head = document.getElementById('head');
+    const cam = head.object3D;
+    const look = head.components['look-controls'];
+    const inVR = this.el.is('vr-mode');
+
+    // Arrow keys look around
+    if (!inVR && look) {
+      const speed = 2 * ms / 1000;
+      const k = this.keys;
+      look.yawObject.rotation.y += ((k.ArrowLeft ? 1 : 0) - (k.ArrowRight ? 1 : 0)) * speed;
+      const up = look.pitchObject.rotation.x + ((k.ArrowUp ? 1 : 0) - (k.ArrowDown ? 1 : 0)) * speed;
+      look.pitchObject.rotation.x = Math.max(-1.5, Math.min(1.5, up));
+    }
+
+    const turn = new THREE.Euler().setFromQuaternion(cam.quaternion, 'YXZ').y;
+    const yAxis = new THREE.Vector3(0, 1, 0);
+
+    for (const arm of this.arms) {
+      const hand = document.getElementById(arm.id).object3D;
+      // Without a headset, hold the hands out in front of you
+      if (!inVR) {
+        hand.position.set(arm.side * 0.3, -0.35, -0.6)
+          .applyQuaternion(cam.quaternion).add(cam.position);
+      }
+      const shoulder = new THREE.Vector3(arm.side * 0.2, -0.35, 0)
+        .applyAxisAngle(yAxis, turn).add(cam.position);
+      const line = hand.position.clone().sub(shoulder);
+      arm.mesh.position.copy(shoulder).addScaledVector(line, 0.5);
+      arm.mesh.scale.y = line.length();
+      arm.mesh.quaternion.setFromUnitVectors(yAxis, line.normalize());
+    }
+  }
+});
+const helper = document.createElement('a-entity');
+document.querySelector('a-scene').setAttribute('arms-look', '');
+</script>
   <a-scene>
     <a-sky color="#0b132b"></a-sky>
     <a-plane rotation="-90 0 0" width="40" height="40" color="#2d4a2b"></a-plane>
