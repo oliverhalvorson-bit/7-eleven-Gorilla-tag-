@@ -14,7 +14,7 @@
       window.addEventListener('keyup', e => this.keys[e.code] = false);
     },
 
-    // All the solid blocks, as boxes
+    // All the solid things, as boxes
     boxes: function () {
       return Array.from(document.querySelectorAll('.solid'))
         .map(el => new THREE.Box3().setFromObject(el.object3D));
@@ -124,13 +124,25 @@
 </head>
 <body>
   <a-scene>
-    <a-sky color="#8ecae6"></a-sky>
-    <a-plane rotation="-90 0 0" width="40" height="40" color="#588157"></a-plane>
+    <a-sky color="#0b132b"></a-sky>
+    <a-plane rotation="-90 0 0" width="40" height="40" color="#2d4a2b"></a-plane>
+    <a-sphere position="10 14 -25" radius="2" material="shader: flat; color: #fdf6d8"></a-sphere>
 
-    <!-- Your map: copy a line and change the numbers to add blocks -->
-    <a-box class="solid" position="0 0.3 -3" width="2" height="0.6" depth="2" color="#bc6c25"></a-box>
-    <a-box class="solid" position="3 0.75 -5" width="2" height="1.5" depth="2" color="#dda15e"></a-box>
-    <a-box class="solid" position="-4 2 -6" width="3" height="4" depth="1" color="#6c757d"></a-box>
+    <!-- Trees: trunk you can climb + leaves -->
+    <a-cylinder class="solid" position="-3 2.5 -4" radius="0.4" height="5" color="#6f4518"></a-cylinder>
+    <a-sphere position="-3 5.5 -4" radius="1.6" color="#1b7a43"></a-sphere>
+    <a-cylinder class="solid" position="4 3 -7" radius="0.5" height="6" color="#6f4518"></a-cylinder>
+    <a-sphere position="4 6.5 -7" radius="2" color="#146c3a"></a-sphere>
+    <a-cylinder class="solid" position="-7 2 -10" radius="0.4" height="4" color="#6f4518"></a-cylinder>
+    <a-sphere position="-7 4.5 -10" radius="1.5" color="#1b7a43"></a-sphere>
+    <a-cylinder class="solid" position="7 2.5 2" radius="0.4" height="5" color="#6f4518"></a-cylinder>
+    <a-sphere position="7 5.5 2" radius="1.6" color="#146c3a"></a-sphere>
+
+    <!-- Steps up to a tree house -->
+    <a-box class="solid" position="0 0.15 -4" width="1.5" height="0.3" depth="1.5" color="#8d99ae"></a-box>
+    <a-box class="solid" position="0 0.3 -5.5" width="1.5" height="0.6" depth="1.5" color="#8d99ae"></a-box>
+    <a-box class="solid" position="0 0.45 -7" width="1.5" height="0.9" depth="1.5" color="#8d99ae"></a-box>
+    <a-box class="solid" position="0 1.05 -9.5" width="4" height="0.2" depth="3" color="#a47148"></a-box>
 
     <a-entity id="rig" arm-move>
       <a-camera id="head" position="0 1.6 0" wasd-controls="enabled: false"></a-camera>
