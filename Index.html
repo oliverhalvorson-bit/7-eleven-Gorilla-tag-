@@ -1,0 +1,146 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>My Arm Game</title>
+  <script src="https://aframe.io/releases/1.6.0/aframe.min.js"></script>
+  <script>
+  AFRAME.registerComponent('arm-move', {
+    init: function () {
+      this.vel = new THREE.Vector3();
+      this.keys = {};
+      this.last = { left: null, right: null };
+      window.addEventListener('keydown', e => this.keys[e.code] = true);
+      window.addEventListener('keyup', e => this.keys[e.code] = false);
+    },
+
+    // All the solid blocks, as boxes
+    boxes: function () {
+      return Array.from(document.querySelectorAll('.solid'))
+        .map(el => new THREE.Box3().setFromObject(el.object3D));
+    },
+
+    // Is this point touching something? Returns which way the surface faces.
+    touching: function (p, boxes) {
+      const r = 0.08; // hand size
+      if (p.y < r) return new THREE.Vector3(0, 1, 0);
+      for (const b of boxes) {
+        const big = b.clone().expandByScalar(r);
+        if (!big.containsPoint(p)) continue;
+        let best = Infinity, normal;
+        for (const a of ['x', 'y', 'z']) {
+          for (const side of [-1, 1]) {
+            const d = Math.abs(p[a] - (side < 0 ? big.min[a] : big.max[a]));
+            if (d < best) {
+              best = d;
+              normal = new THREE.Vector3();
+              normal[a] = side;
+            }
+          }
+        }
+        return normal;
+      }
+      return null;
+    },
+
+    tick: function (time, ms) {
+      const dt = Math.min(ms / 1000, 0.05);
+      if (!dt) return;
+      const rig = this.el.object3D;
+      const boxes = this.boxes();
+      const inVR = this.el.sceneEl.is('vr-mode');
+      const push = new THREE.Vector3();
+      let grips = 0;
+
+      // Arms: a hand on a surface moves your body the opposite way
+      for (const side of ['left', 'right']) {
+        const hand = document.getElementById(side).object3D;
+        const now = hand.position.clone();
+        const world = hand.getWorldPosition(new THREE.Vector3());
+        const normal = inVR && this.touching(world, boxes);
+        if (normal && this.last[side]) {
+          const moved = now.clone().sub(this.last[side]);
+          if (moved.dot(normal) < 0.003) { // lifting your hand lets go
+            push.sub(moved);
+            grips++;
+          }
+        }
+        this.last[side] = now;
+      }
+
+      if (grips) {
+        push.divideScalar(grips);
+        rig.position.add(push);
+        this.vel.copy(push).divideScalar(dt).clampLength(0, 7);
+      } else {
+        this.vel.y -= 9.8 * dt; // gravity
+        rig.position.addScaledVector(this.vel, dt);
+      }
+
+      // Keyboard controls, for testing without a headset
+      const cam = document.getElementById('head').object3D;
+      if (!inVR) {
+        const k = this.keys;
+        const dir = new THREE.Vector3(
+          (k.KeyD ? 1 : 0) - (k.KeyA ? 1 : 0), 0,
+          (k.KeyS ? 1 : 0) - (k.KeyW ? 1 : 0));
+        dir.applyAxisAngle(new THREE.Vector3(0, 1, 0), cam.rotation.y);
+        rig.position.addScaledVector(dir, 3 * dt);
+        if (k.Space && this.onGround) this.vel.y = 5;
+      }
+
+      // Keep your body out of the floor and blocks
+      this.onGround = false;
+      const head = cam.getWorldPosition(new THREE.Vector3());
+      const w = 0.25;
+      for (const b of boxes) {
+        const x = head.x, z = head.z, y = rig.position.y;
+        if (x < b.min.x - w || x > b.max.x + w ||
+            z < b.min.z - w || z > b.max.z + w ||
+            y >= b.max.y || head.y <= b.min.y) continue;
+        if (b.max.y - y < 0.35 && this.vel.y <= 0) { // land on top
+          rig.position.y = b.max.y;
+          this.ground();
+        } else { // bump into the side
+          const outs = [
+            ['x', b.min.x - w - x], ['x', b.max.x + w - x],
+            ['z', b.min.z - w - z], ['z', b.max.z + w - z]
+          ].sort((a, c) => Math.abs(a[1]) - Math.abs(c[1]));
+          rig.position[outs[0][0]] += outs[0][1];
+        }
+      }
+      if (rig.position.y <= 0) {
+        rig.position.y = 0;
+        this.ground();
+      }
+    },
+
+    ground: function () {
+      this.onGround = true;
+      this.vel.set(this.vel.x * 0.85, 0, this.vel.z * 0.85);
+    }
+  });
+  </script>
+</head>
+<body>
+  <a-scene>
+    <a-sky color="#8ecae6"></a-sky>
+    <a-plane rotation="-90 0 0" width="40" height="40" color="#588157"></a-plane>
+
+    <!-- Your map: copy a line and change the numbers to add blocks -->
+    <a-box class="solid" position="0 0.3 -3" width="2" height="0.6" depth="2" color="#bc6c25"></a-box>
+    <a-box class="solid" position="3 0.75 -5" width="2" height="1.5" depth="2" color="#dda15e"></a-box>
+    <a-box class="solid" position="-4 2 -6" width="3" height="4" depth="1" color="#6c757d"></a-box>
+
+    <a-entity id="rig" arm-move>
+      <a-camera id="head" position="0 1.6 0" wasd-controls="enabled: false"></a-camera>
+      <a-entity id="left" oculus-touch-controls="hand: left; model: false">
+        <a-sphere radius="0.08" color="#7f4f24"></a-sphere>
+      </a-entity>
+      <a-entity id="right" oculus-touch-controls="hand: right; model: false">
+        <a-sphere radius="0.08" color="#7f4f24"></a-sphere>
+      </a-entity>
+    </a-entity>
+  </a-scene>
+</body>
+</html>
